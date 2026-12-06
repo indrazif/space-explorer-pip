@@ -4,7 +4,7 @@
 // unchanged buildDossier so the judge's summary matches the files byte for byte.
 //
 //   MAKEFUN_OUTPUT_DIR=out node main.ts
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -48,5 +48,16 @@ function writeDossier(): void {
   }
 }
 
+/** The four shots the judge sees, cover first: warn early if one went missing from the repository. */
+const SHOTS = ['1-cover.jpg', '2-scan.jpg', '3-starmap.jpg', '4-surface.jpg'];
+
+function checkShots(): void {
+  const dir = join(here, 'screenshots');
+  const have = existsSync(dir) ? readdirSync(dir) : [];
+  const missing = SHOTS.filter((name) => !have.includes(name));
+  if (missing.length) console.error(`main.ts: screenshots missing: ${missing.join(', ')}`);
+}
+
+checkShots();
 copyEntry();
 writeDossier();

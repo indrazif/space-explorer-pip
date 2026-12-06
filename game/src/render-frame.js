@@ -1,7 +1,10 @@
 // Composes one frame for whatever mode the game is in.
 import { VIEW, FONT } from './config.js';
 import { MODE, currentSystem, worldPositions, landingCandidate } from './game-state.js';
-import { makeCamera, drawBackdrop, drawStar, drawOrbits, drawWorld, drawShip, drawScanPulse } from './render-space.js';
+import { makeCamera, toScreen, drawBackdrop, drawStar, drawOrbits, drawWorld, drawShip, drawScanPulse } from './render-space.js';
+import { drawBelt, drawStorm, drawDerelict } from './render-hazards.js';
+import { drawParticles } from './particles.js';
+import { systemFeatures } from './hazards.js';
 import { drawFlightHud } from './hud.js';
 import { drawStarChart } from './render-map.js';
 import { drawSurface } from './render-surface.js';
@@ -14,10 +17,15 @@ export function drawFlightScene(ctx, game, time) {
   drawBackdrop(ctx, sys, cam, time);
   drawOrbits(ctx, sys, cam);
   drawStar(ctx, sys.star, cam, time);
+  const feats = systemFeatures(game, sys);
+  drawStorm(ctx, feats.storm, cam, time, toScreen);
+  drawBelt(ctx, feats.belt, cam, game.time, time, toScreen);
   const pos = worldPositions(sys, game.time);
   const near = landingCandidate(game);
   sys.worlds.forEach((w, i) => drawWorld(ctx, w, pos[i].x, pos[i].y, cam, time, near && near.index === i));
+  drawDerelict(ctx, feats.derelict, cam, game.time, time, toScreen);
   drawScanPulse(ctx, game.scanner, cam);
+  drawParticles(ctx, game.fx, cam, toScreen);
   drawShip(ctx, game.ship, cam, time);
   drawOffscreenSunlight(ctx, sys, cam);
   drawWaypointMarkers(ctx, sys, pos, cam);

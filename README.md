@@ -11,6 +11,10 @@ salvage crystals and sell survey data at stations. Decode relay ruins: each one 
 and three of them pinpoint the Lantern. You have limited fuel and 60 days. Every burn costs fuel, every warp costs
 fuel and days, and running dry leaves you stranded.
 
+Between the worlds the void is not empty. Debris belts tear the hull if you cross them fast, ion storms bleed the
+tanks and halve the scan range, and drifting derelicts can be salvaged by flying in close and slow: their holds give
+fuel and credits, and their logs mark a fuel cache on the star chart, a lure that can change your next jump.
+
 Plain Canvas 2D and WebAudio, no libraries, no network requests, no build step: serve `game/` with any static
 server and open `index.html`.
 
@@ -35,8 +39,11 @@ server and open `index.html`.
 - `game/src/star-map.js`: warp costs, fuel range, signal cones
 - `game/src/surface.js`: landing and surface operations
 - `game/src/game-state.js`: run state, scans, warps, win and lose rules
+- `game/src/hazards.js`: debris belts, ion storms, derelict salvage and fuel caches
+- `game/src/particles.js`: exhaust sparks, rock-strike grit and salvage glitter (seeded)
+- `game/src/render-hazards.js`: drawing for belts, storms and wrecks
 - `game/src/render-*.js`, `hud.js`: drawing; `audio-synth.js`: synthesized sound
-- `game/src/shots.js`: deterministic screenshot scenes (`?shot=cover|scan|chart|surface|end&seed=1`)
+- `game/src/shots.js`: deterministic screenshot scenes (`?shot=cover|scan|chart|surface|salvage|end&seed=1`)
 - `main.ts`: copies the game and screenshots to the output and writes `dossier.json`
 
 ## License

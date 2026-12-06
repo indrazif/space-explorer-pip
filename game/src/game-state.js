@@ -1,10 +1,12 @@
 // The run itself: one game object, and the rules that move it between flight, chart, surface and the end.
-import { RULES, SHIP, SYSTEM_SPACE } from './config.js';
+import { RULES, SHIP, SYSTEM_SPACE, SCAN } from './config.js';
 import { generateGalaxy, bearingWords, WORLD_KINDS } from './galaxy-gen.js';
 import { createShip, updateShip, applyStarGravity, shipSpeed } from './ship-physics.js';
 import { createScanner, canScan, startScan, updateScan, describeWorld } from './scanner.js';
 import { createLog, addLogEntry, updatePopups } from './discovery-log.js';
 import { warpCost, canWarp, beaconKnown } from './star-map.js';
+import { systemFeatures, scanFeatures, updateHazards, claimCache, HAZARD } from './hazards.js';
+import { createParticles, emitExhaust, emitBurst, updateParticles } from './particles.js';
 
 export const MODE = { TITLE: 'title', SPACE: 'space', MAP: 'map', SURFACE: 'surface', END: 'end', WARP: 'warp' };
 
@@ -27,6 +29,8 @@ export function createGame(seed) {
     result: null,
     worldsScanned: 0,
     readout: null,
+    fx: createParticles(seed),
+    sparks: null,
   };
   enterSystem(game, galaxy.homeId, true);
   addLogEntry(game.log, 1, 'Moth launched. Lantern last heard far east.', 'beacon');
@@ -55,9 +59,11 @@ export function enterSystem(game, id, quiet = false) {
   game.ship = createShip(Math.cos(entry) * r, Math.sin(entry) * r, entry + Math.PI);
   game.ship.vx = -Math.cos(entry) * 140;
   game.ship.vy = -Math.sin(entry) * 140;
+  systemFeatures(game, sys);
   if (!quiet && first) {
     addLogEntry(game.log, game.day, `Arrived ${sys.title}: ${sys.star.kind}, ${sys.worlds.length} worlds.`, 'warp');
   }
+  if (!quiet) claimCache(game, sys);
 }
 
 /** The world the ship is close and slow enough to touch down on, or null. */
@@ -77,7 +83,8 @@ export function landingCandidate(game) {
 export function tryScan(game) {
   if (!canScan(game.scanner, game.fuel)) return false;
   game.fuel -= 0.6;
-  startScan(game.scanner, game.ship);
+  const storm = systemFeatures(game, currentSystem(game)).storm;
+  startScan(game.scanner, game.ship, storm && storm.inside ? SCAN.range * HAZARD.stormScanPenalty : SCAN.range);
   return true;
 }
 
@@ -197,8 +204,13 @@ export function stepGame(game, controls, dt) {
       ship.vy = (dy / dist) * Math.max(60, sp * 0.4);
     }
   });
+  if (ship.thrusting) emitExhaust(game.fx, ship);
+  updateHazards(game, sys, dt);
+  scanFeatures(game, sys, game.scanner);
   const reached = updateScan(game.scanner, sys.worlds, pos, dt);
-  reached.forEach((i) => revealWorld(game, sys, sys.worlds[i]));
+  reached.forEach((i) => { revealWorld(game, sys, sys.worlds[i]); emitBurst(game.fx, pos[i].x, pos[i].y - sys.worlds[i].radius, 'scan', 18); });
+  if (game.sparks) { emitBurst(game.fx, game.sparks.x, game.sparks.y, game.sparks.kind, game.sparks.kind === 'hit' ? 30 : 60); game.sparks = null; }
+  updateParticles(game.fx, dt);
   checkEnd(game);
 }
 

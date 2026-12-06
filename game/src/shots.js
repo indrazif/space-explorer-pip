@@ -1,10 +1,11 @@
-// Screenshot scenes behind ?shot=cover|scan|chart|surface|end&seed=N. Each one plays the real rules
+// Screenshot scenes behind ?shot=cover|scan|chart|surface|salvage|end&seed=N. Each one plays the real rules
 // forward from a fresh cluster with a scripted pilot (warp, scan, land, decode), so a seed always
 // gives the same frame and every frame is the game's own state.
 import { MODE, createGame, stepGame, startWarp, tryScan, worldPositions, currentSystem, endGame } from './game-state.js';
 import { landOn, performAction, takeOff } from './surface.js';
 import { warpCost } from './star-map.js';
 import { describeWorld } from './scanner.js';
+import { systemFeatures, derelictPosition, salvageDerelict } from './hazards.js';
 
 const DT = 1 / 60;
 const IDLE = { turn: 0, thrust: false, brake: false };
@@ -106,6 +107,9 @@ function coverApproach(game) {
   game.ship.x += dx; game.ship.y += dy;
   game.ship.trail.forEach((t) => { t.x += dx; t.y += dy; });
   game.ship.vx *= 0.6; game.ship.vy *= 0.6;
+  game.scanner.active = false; game.scanner.cooldown = 0;
+  tryScan(game);
+  game.scanner.radius = w.radius + 120;
 }
 
 /**
@@ -127,6 +131,32 @@ function scanApproach(game, index) {
   run(game, 0.62, { turn: 0, thrust: true, brake: false });
 }
 
+/**
+ * Salvage pose: in a system with a debris belt and a wreck, sweep it with a pulse, then ease in
+ * on the wreck under thrust until the hold opens: the salvage card, the glitter and the cache tip.
+ */
+function salvageApproach(game) {
+  const here = currentSystem(game);
+  const rich = game.galaxy.systems.filter((s) => !s.beaconSystem && s.id !== here.id)
+    .map((s) => ({ s, f: systemFeatures(game, s) }))
+    .filter(({ s, f }) => f.derelict && f.belt && s.worlds.some((w) => w.kind === 'gas' && w.rings))
+    .sort((a, b) => Math.hypot(a.s.x - here.x, a.s.y - here.y) - Math.hypot(b.s.x - here.x, b.s.y - here.y));
+  if (rich.length) hopToward(game, rich[0].s.id);
+  surveySystem(game);
+  const f = systemFeatures(game, currentSystem(game));
+  game.zoom = 0.85;
+  const d = derelictPosition(f.derelict, game.time);
+  const dir = Math.atan2(-d.y, -d.x) + 0.7;
+  Object.assign(game.ship, { x: d.x - Math.cos(dir) * 330, y: d.y - Math.sin(dir) * 330, vx: Math.cos(dir) * 70, vy: Math.sin(dir) * 70, angle: dir, trail: [] });
+  tryScan(game);
+  for (let t = 0; t < 6 && !f.derelict.salvaged; t += DT) {
+    const fast = Math.hypot(game.ship.vx, game.ship.vy) > 105;
+    stepGame(game, { turn: 0, thrust: !fast, brake: false }, DT);
+  }
+  run(game, 0.35, { turn: 0, thrust: true, brake: false });
+  game.readout = null;
+}
+
 function bestWorld(sys, prefer) {
   let idx = sys.worlds.findIndex((w) => prefer.includes(w.kind) && !w.beacon);
   if (idx < 0) idx = 0;
@@ -138,17 +168,29 @@ export function buildShot(name, seed) {
   if (name === 'cover') {
     coverApproach(game);
     game.fuel = 46;
+  } else if (name === 'salvage') {
+    salvageApproach(game);
   } else if (name === 'scan') {
     hopToward(game, relays[2].id);
     game.fuel = 63;
     scanApproach(game, bestWorld(currentSystem(game), ['ruin']));
   } else if (name === 'chart') {
-    game.fuel = 71;
+    const here0 = currentSystem(game);
+    const wreckSys = game.galaxy.systems.filter((s) => s.id !== here0.id && !s.beaconSystem && systemFeatures(game, s).derelict)
+      .sort((a, b) => Math.hypot(a.x - here0.x, a.y - here0.y) - Math.hypot(b.x - here0.x, b.y - here0.y))[0];
+    if (wreckSys) {
+      hopToward(game, wreckSys.id);
+      surveySystem(game);
+      salvageDerelict(game, currentSystem(game), systemFeatures(game, currentSystem(game)).derelict);
+    }
+    game.fuel = 82;
     game.mode = MODE.MAP;
+    game.log.popups = [];
     const here = game.galaxy.systems[game.systemId];
+    const cache = game.galaxy.systems.find((s) => s.cache && !s.cacheTaken && warpCost(here, s).fuel < game.fuel);
     const east = game.galaxy.systems.filter((s) => s.x > here.x && warpCost(here, s).fuel < game.fuel)
       .sort((a, b) => b.x - a.x);
-    game.mapTarget = (east[0] || game.galaxy.systems[0]).id;
+    game.mapTarget = (cache || east[0] || game.galaxy.systems[0]).id;
   } else if (name === 'surface') {
     hopToward(game, relays[2].id);
     surveySystem(game);

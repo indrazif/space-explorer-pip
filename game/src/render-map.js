@@ -65,7 +65,7 @@ export function drawStarChart(ctx, game, time) {
   ctx.beginPath(); ctx.arc(hp.x, hp.y, Math.max(0, rr), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.setLineDash([]);
   ctx.font = `800 14px ${FONT}`; ctx.fillStyle = PALETTE.fuel; ctx.textAlign = 'center';
-  ctx.fillText('FUEL RANGE', hp.x, hp.y - rr - 8);
+  ctx.fillText('FUEL RANGE', hp.x, Math.max(96, hp.y - rr - 8));
   ctx.restore();
 
   // the route flown so far
@@ -105,6 +105,17 @@ export function drawStarChart(ctx, game, time) {
     ctx.fillStyle = s.star.color; ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI * 2); ctx.fill();
     if (s.visited) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, size + 5, 0, Math.PI * 2); ctx.stroke(); }
     if (s.hasStation) { ctx.fillStyle = '#7fd8ff'; ctx.fillRect(p.x + size + 3, p.y - size - 8, 7, 7); }
+    if (s.cache && !s.cacheTaken) {
+      ctx.save(); ctx.translate(p.x - size - 10, p.y - size - 6); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = PALETTE.fuel; ctx.fillRect(-5, -5, 10, 10);
+      ctx.restore();
+      ctx.font = `800 12px ${FONT}`; ctx.fillStyle = PALETTE.fuel; ctx.textAlign = 'center';
+      ctx.fillText('FUEL CACHE', p.x, p.y - size - 16);
+    }
+    if (s.features && s.visited) {
+      const marks = [s.features.storm && 'storm', s.features.belt && 'belt', s.features.derelict && !s.features.derelict.salvaged && 'wreck'].filter(Boolean);
+      if (marks.length) { ctx.font = `600 10px ${FONT}`; ctx.fillStyle = 'rgba(255,138,122,0.85)'; ctx.textAlign = 'center'; ctx.fillText(marks.join(' / '), p.x, p.y + size + 31); }
+    }
     if (s.relaySystem && s.visited && s.worlds.some((w) => w.relay && w.scanned)) {
       ctx.strokeStyle = PALETTE.data; ctx.lineWidth = 2; ctx.beginPath();
       ctx.moveTo(p.x, p.y - size - 12); ctx.lineTo(p.x + 6, p.y - size - 6); ctx.lineTo(p.x, p.y - size); ctx.lineTo(p.x - 6, p.y - size - 6); ctx.closePath(); ctx.stroke();
@@ -154,15 +165,16 @@ function drawChartPanel(ctx, game, target) {
     ctx.font = `600 14px ${FONT}`; ctx.fillStyle = '#c9d8ea';
     ctx.fillText(`${target.star.kind} \u00B7 ${target.visited ? `${target.worlds.length} worlds known` : 'unexplored'}`, x + 16, 154);
     ctx.fillText(target.hasStation ? 'Station: fuel, repair, trade' : 'No station on record', x + 16, 174);
+    if (target.cache && !target.cacheTaken) { ctx.font = `800 14px ${FONT}`; ctx.fillStyle = PALETTE.fuel; ctx.fillText('Wreck log: fuel cache +30', x + 16, 220); }
     ctx.font = `800 16px ${MONO}`;
     ctx.fillStyle = PALETTE.fuel; ctx.fillText(`-${cost.fuel} fuel`, x + 16, 202);
     ctx.fillStyle = '#ffffff'; ctx.fillText(`+${cost.days} days`, x + 140, 202);
     ctx.font = `900 16px ${FONT}`;
     ctx.fillStyle = check.ok ? '#6dffb0' : PALETTE.warn;
-    ctx.fillText(check.ok ? '\u25B6 ENTER: ENGAGE WARP' : `\u2716 ${check.why.toUpperCase()}`, x + 16, 240);
+    ctx.fillText(check.ok ? '\u25B6 ENTER: ENGAGE WARP' : `\u2716 ${check.why.toUpperCase()}`, x + 16, 244);
   } else {
     ctx.font = `600 15px ${FONT}`; ctx.fillStyle = '#c9d8ea';
-    ['Gold line: route flown', 'Amber ring: fuel range', 'Violet cones: Lantern bearing', 'Blue square: station'].forEach((t, i) => ctx.fillText(t, x + 16, 134 + i * 26));
+    ['Gold line: route flown', 'Amber ring: fuel range', 'Violet cones: Lantern bearing', 'Blue square: station', 'Amber diamond: fuel cache'].forEach((t, i) => ctx.fillText(t, x + 16, 134 + i * 26));
   }
   drawLogPanel(ctx, game, x, 278, w, 428);
 }

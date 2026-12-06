@@ -173,8 +173,22 @@ export function drawFlightReadout(ctx, game) {
   ctx.fillText('SPACE scan  L land  M chart', 160, VIEW.height - 34);
 }
 
+/** A red strip under the objective while a hazard is biting: storm drain or a dented hull. */
+export function drawHazardAlert(ctx, game) {
+  const f = currentSystem(game).features;
+  const storm = f && f.storm && f.storm.inside;
+  if (!storm) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(80, 10, 10, 0.8)'; ctx.fillRect(366, 84, 428, 30);
+  ctx.strokeStyle = PALETTE.warn; ctx.lineWidth = 1.5; ctx.strokeRect(366, 84, 428, 30);
+  ctx.font = `800 15px ${FONT}`; ctx.fillStyle = PALETTE.warn; ctx.textAlign = 'center';
+  ctx.fillText('ION STORM  -  tanks bleeding, scan range halved', 580, 104);
+  ctx.restore();
+}
+
 export function drawFlightHud(ctx, game) {
   drawStatusPanel(ctx, game);
+  drawHazardAlert(ctx, game);
   drawObjective(ctx, game);
   drawMinimap(ctx, game);
   drawLogPanel(ctx, game);

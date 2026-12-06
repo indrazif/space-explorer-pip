@@ -31,7 +31,7 @@ function buildBackdrop(system) {
     const x = rng.range(-100, 1700); const y = rng.range(-100, 1100); const r = rng.range(120, 420);
     const hue = rng.pick(hues);
     const g = n.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `hsla(${hue}, 80%, 55%, ${rng.range(0.05, 0.11)})`);
+    g.addColorStop(0, `hsla(${hue}, 80%, 55%, ${rng.range(0.06, 0.14)})`);
     g.addColorStop(1, 'hsla(0,0%,0%,0)');
     n.fillStyle = g; n.fillRect(x - r, y - r, r * 2, r * 2);
   }

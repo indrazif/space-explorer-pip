@@ -10,8 +10,9 @@ export function canScan(scanner, fuel) {
   return !scanner.active && scanner.cooldown <= 0 && fuel >= SCAN.fuelCost;
 }
 
-export function startScan(scanner, ship) {
+export function startScan(scanner, ship, range = SCAN.range) {
   scanner.active = true;
+  scanner.range = range;
   scanner.radius = 0;
   scanner.originX = ship.x;
   scanner.originY = ship.y;
@@ -36,7 +37,7 @@ export function updateScan(scanner, worlds, positions, dt) {
       scanner.echoes.push({ x: p.x, y: p.y, r: w.radius, life: 1.6, max: 1.6 });
     }
   });
-  if (scanner.radius >= SCAN.range) scanner.active = false;
+  if (scanner.radius >= (scanner.range || SCAN.range)) scanner.active = false;
   return reached;
 }
 
