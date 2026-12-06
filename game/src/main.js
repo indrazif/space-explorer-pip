@@ -9,6 +9,7 @@ import { drawFrame } from './render-frame.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio-synth.js';
 import { buildShot } from './shots.js';
+import { loadSave, saveSummary, readBest, hasSave } from './save.js';
 
 const canvas = document.getElementById('game');
 canvas.width = VIEW.width;
@@ -38,6 +39,8 @@ if (shot) {
 
 function startLoop() {
   let game = createGame(seed);
+  game.continueSave = hasSave() ? saveSummary() : null;
+  game.bestScore = readBest();
   const input = createInput(canvas, VIEW);
   const audio = createAudio();
   let last = performance.now();
@@ -93,7 +96,15 @@ function startLoop() {
     const click = input.takeClick();
     if (presses.length || click) audio.start();
     if (game.mode === MODE.TITLE || game.mode === MODE.END) {
-      if (presses.includes('Enter') || presses.includes('Space') || click) {
+      if (game.mode === MODE.TITLE && presses.includes('KeyC') && game.continueSave) {
+        const saved = loadSave();
+        if (saved) {
+          game = saved;
+          game.continueSave = null;
+          game.bestScore = readBest();
+          announce('Voyage continued.');
+        }
+      } else if (presses.includes('Enter') || presses.includes('Space') || click) {
         if (game.mode === MODE.END) { seed += 1; game = createGame(seed); logSeen = game.log.entries.length; }
         game.mode = MODE.SPACE;
         announce('Launched. Scan with space, chart with M.');

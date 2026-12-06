@@ -4,8 +4,21 @@ import { SHIP } from './config.js';
 import { createRng } from './rng.js';
 import { addLogEntry } from './discovery-log.js';
 import { shipSpeed } from './ship-physics.js';
+import { fuelMax } from './game-state.js';
 
 const WRECK_NAMES = ['Hesper Quill', 'Saltglass', 'Old Tamsin', 'Neverwake', 'Brightfallow', 'Coil of Ash', 'Marrow Kite', 'Ninth Lamp'];
+
+/** The captain each wreck sailed under, and the last line of their log. */
+const WRECK_CREW = [
+  { captain: 'Ilsa Verr', log: 'If you read this, the storm took our tanks. The cache is real — take it and go.' },
+  { captain: 'Maro Kett', log: 'We charted the east lanes and found nothing but dark. Do not follow our wake.' },
+  { captain: 'Sena Okafor', log: 'Tell the harbourmaster the beacon lied to us. The Lantern is further than the charts say.' },
+  { captain: 'Dain Hull', log: 'Three days adrift. The crew sang to keep the dark out. The cargo is yours now.' },
+  { captain: 'Petra Wren', log: 'We hid fuel where the surveyors never look. The log knows the place.' },
+  { captain: 'Juno Ash', log: 'The storm ate our scanner first, then our nerve. Fly slow through the belt.' },
+  { captain: 'Karel Doss', log: 'If the Lantern still burns, someone has to carry the light home. Make it you.' },
+  { captain: 'Mira Solen', log: 'We were one jump from the beacon when the tanks gave out. Finish the route for us.' },
+];
 
 export const HAZARD = {
   rockHitSpeed: 90,        // hitting a rock faster than this dents the hull
@@ -35,9 +48,11 @@ export function generateFeatures(galaxy, system) {
   }
   if (system.id === galaxy.homeId || rng.chance(0.5)) {
     const a = rng.range(0, Math.PI * 2); const d = rng.range(700, 1800);
+    const wi = rng.int(0, WRECK_NAMES.length - 1);
     features.derelict = {
       x: Math.cos(a) * d, y: Math.sin(a) * d * 0.82, angle: rng.range(0, Math.PI * 2), spin: rng.range(-0.15, 0.15),
-      name: rng.pick(WRECK_NAMES), fuel: rng.int(12, 24), credits: rng.int(30, 90), scanned: false, salvaged: false,
+      name: WRECK_NAMES[wi], captain: WRECK_CREW[wi].captain, lastLog: WRECK_CREW[wi].log,
+      fuel: rng.int(12, 24), credits: rng.int(30, 90), scanned: false, salvaged: false,
     };
   }
   return features;
@@ -112,7 +127,9 @@ export function updateHazards(game, system, dt) {
   if (f.storm) {
     const inside = Math.hypot(ship.x - f.storm.x, ship.y - f.storm.y) < f.storm.r;
     if (inside) {
-      game.fuel = Math.max(0, game.fuel - HAZARD.stormFuelDrain * dt);
+      // Storm Shielding halves the drain.
+      const drain = HAZARD.stormFuelDrain * (game.upgrades && game.upgrades.shield ? 0.5 : 1);
+      game.fuel = Math.max(0, game.fuel - drain * dt);
       if (!f.storm.inside) addLogEntry(game.log, game.day, 'Inside the ion storm: tanks bleeding.', 'danger');
     }
     f.storm.inside = inside;
@@ -128,10 +145,16 @@ export function updateHazards(game, system, dt) {
 export function salvageDerelict(game, system, wreck) {
   wreck.salvaged = true;
   wreck.scanned = true;
-  game.fuel = Math.min(100, game.fuel + wreck.fuel);
+  game.fuel = Math.min(fuelMax(game), game.fuel + wreck.fuel);
   game.credits += wreck.credits;
   const tip = pickCacheSystem(game, system);
   game.sparks = { x: game.ship.x, y: game.ship.y, kind: 'salvage' };
+  // The wreck's last log arrives as a live transmission from its captain.
+  game.transmission = {
+    from: `CAPT. ${wreck.captain.toUpperCase()}  \u00B7  ${wreck.name.toUpperCase()} (LAST LOG)`,
+    lines: [wreck.lastLog, tip ? `Its log marks a fuel cache at ${tip.name}.` : 'No cache marked. The hold is yours.'],
+    life: 9, max: 9,
+  };
   if (tip) {
     tip.cache = true;
     addLogEntry(game.log, game.day, `Salvaged ${wreck.name}: +${wreck.fuel} fuel. Its log marks a cache at ${tip.name}.`, 'fuel',
@@ -154,7 +177,7 @@ function pickCacheSystem(game, here) {
 export function claimCache(game, system) {
   if (!system.cache || system.cacheTaken) return;
   system.cacheTaken = true;
-  game.fuel = Math.min(100, game.fuel + 30);
+  game.fuel = Math.min(fuelMax(game), game.fuel + 30);
   addLogEntry(game.log, game.day, `Fuel cache found at ${system.name}: +30 fuel.`, 'fuel',
     { title: 'FUEL CACHE RECOVERED', lines: ['The wreck log was true.', '+30 fuel'] });
 }

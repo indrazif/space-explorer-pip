@@ -2,6 +2,7 @@
 import { VIEW, GALAXY, PALETTE, FONT, MONO, RULES } from './config.js';
 import { warpCost, canWarp, fuelRange, signalCones, beaconKnown, reachableCount } from './star-map.js';
 import { panel, drawLogPanel } from './hud.js';
+import { questList } from './quests.js';
 import { hexA } from './render-space.js';
 import { createRng } from './rng.js';
 
@@ -138,6 +139,24 @@ export function drawStarChart(ctx, game, time) {
   drawChartPanel(ctx, game, target);
 }
 
+/** The voyage's goals, with progress: the chart shows what is left to do, not just where to go. */
+function drawQuestPanel(ctx, game, x, y, w, h) {
+  panel(ctx, x, y, w, h, 'QUESTS');
+  const quests = questList(game);
+  let cy = y + 56;
+  quests.forEach((q) => {
+    ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'left';
+    ctx.fillStyle = q.done ? '#6dffb0' : '#ffffff';
+    ctx.fillText(q.done ? '\u2713' : '\u25CB', x + 16, cy);
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillStyle = q.done ? '#b8ffcf' : '#e8f3ff';
+    ctx.fillText(q.label, x + 40, cy);
+    ctx.font = `600 12px ${FONT}`; ctx.fillStyle = PALETTE.hudDim;
+    ctx.fillText(q.progress, x + 40, cy + 16);
+    cy += 34;
+  });
+}
+
 function drawChartPanel(ctx, game, target) {
   const systems = game.galaxy.systems;
   const here = systems[game.systemId];
@@ -148,7 +167,7 @@ function drawChartPanel(ctx, game, target) {
   ctx.fillText(`Click a star to plot a warp  \u00B7  ENTER jump  \u00B7  M back to flight`, 26, 70);
 
   const x = 994; const w = 272;
-  panel(ctx, x, 14, w, 250, 'WARP PLANNER');
+  panel(ctx, x, 14, w, 236, 'WARP PLANNER');
   ctx.font = `800 13px ${FONT}`; ctx.fillStyle = PALETTE.hudDim;
   ctx.fillText('FUEL', x + 16, 68); ctx.fillText('DAY', x + 92, 68); ctx.fillText('IN RANGE', x + 186, 68);
   ctx.font = `800 24px ${MONO}`;
@@ -176,5 +195,6 @@ function drawChartPanel(ctx, game, target) {
     ctx.font = `600 15px ${FONT}`; ctx.fillStyle = '#c9d8ea';
     ['Gold line: route flown', 'Amber ring: fuel range', 'Violet cones: Lantern bearing', 'Blue square: station', 'Amber diamond: fuel cache'].forEach((t, i) => ctx.fillText(t, x + 16, 134 + i * 26));
   }
-  drawLogPanel(ctx, game, x, 278, w, 428);
+  drawQuestPanel(ctx, game, x, 262, w, 250);
+  drawLogPanel(ctx, game, x, 524, w, 182);
 }

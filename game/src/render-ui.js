@@ -83,6 +83,30 @@ export function drawWarpTunnel(ctx, game, time) {
   ctx.fillText(`-${game.warp.cost.fuel} FUEL   +${game.warp.cost.days} DAYS`, cx, cy + 50);
 }
 
+/** A live transmission: a named voice from a wreck's last log, or a station hail. */
+export function drawTransmission(ctx, game) {
+  const t = game.transmission;
+  if (!t) return;
+  const x = 366; const y = 540; const w = 548;
+  const lines = [];
+  t.lines.forEach((ln) => { wrapText(ctx, ln, w - 48).forEach((l) => lines.push(l)); });
+  const h = 62 + lines.length * 22;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t.life / 1.2);
+  ctx.fillStyle = 'rgba(6, 12, 26, 0.92)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = PALETTE.gold; ctx.fillRect(x, y, 8, h);
+  ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillText(`\u25C9 TRANSMISSION \u2014 ${t.from}`, x + 24, y + 26);
+  ctx.font = `600 16px ${FONT}`; ctx.fillStyle = '#f2ecd8';
+  lines.forEach((ln, i) => {
+    const q = (i === 0 ? '\u201C' : '') + ln + (i === lines.length - 1 ? '\u201D' : '');
+    ctx.fillText(q, x + 24, y + 52 + i * 22);
+  });
+  ctx.restore();
+}
+
 export function drawTitle(ctx, game, time) {
   ctx.fillStyle = 'rgba(2, 4, 12, 0.55)'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.textAlign = 'center';
@@ -102,8 +126,17 @@ export function drawTitle(ctx, game, time) {
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 3);
   ctx.fillText('PRESS ENTER OR CLICK TO LAUNCH', VIEW.width / 2, 490);
   ctx.globalAlpha = 1;
+  if (game.continueSave) {
+    ctx.font = `800 20px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`[C] CONTINUE  \u2014  DAY ${game.continueSave.day}, ${game.continueSave.system.toUpperCase()}, ${game.continueSave.fragments}/3 FRAGMENTS`, VIEW.width / 2, 524);
+  }
+  const best = game.bestScore;
+  if (best) {
+    ctx.font = `600 16px ${FONT}`; ctx.fillStyle = PALETTE.hudDim;
+    ctx.fillText(`Best voyage: ${best.score} pts${best.won ? '  \u00B7  Lantern relit' : ''}  \u00B7  Day ${best.day}`, VIEW.width / 2, game.continueSave ? 592 : 540);
+  }
   ctx.font = `600 16px ${FONT}`; ctx.fillStyle = PALETTE.hudDim;
-  ctx.fillText('W/\u2191 thrust \u00B7 A D/\u2190 \u2192 turn \u00B7 S brake \u00B7 SPACE scan \u00B7 L land \u00B7 M star chart \u00B7 1-6 surface actions', VIEW.width / 2, 540);
+  ctx.fillText('W/\u2191 thrust \u00B7 A D/\u2190 \u2192 turn \u00B7 S brake \u00B7 SPACE scan \u00B7 L land \u00B7 M star chart \u00B7 1-9 surface actions', VIEW.width / 2, 560);
 }
 
 export function drawEndScreen(ctx, game, time) {

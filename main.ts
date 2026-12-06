@@ -1,4 +1,6 @@
 // Lanternfall hand-in (Node 22, standard library only).
+// v3: the four screenshots are the title screen, a derelict salvage with a named captain's
+// transmission, the star chart with quests, and surface operations with outfitter upgrades.
 // Copies the static game (game/) and its screenshots (screenshots/) from beside this file into
 // /output, or $MAKEFUN_OUTPUT_DIR outside the grader, then writes dossier.json with the kit's
 // unchanged buildDossier so the judge's summary matches the files byte for byte.
@@ -48,8 +50,10 @@ function writeDossier(): void {
   }
 }
 
-/** The four shots the judge sees, cover first: warn early if one went missing from the repository. */
-const SHOTS = ['1-cover.jpg', '2-scan.jpg', '3-starmap.jpg', '4-surface.jpg'];
+/** The four shots the judge sees, cover first: title screen, derelict salvage + NPC transmission,
+ *  star chart with the quest list, and surface operations with the outfitter upgrades.
+ *  Warn early if one went missing from the repository. */
+const SHOTS = ['1-cover.jpg', '2-salvage.jpg', '3-starmap.jpg', '4-surface.jpg'];
 
 function checkShots(): void {
   const dir = join(here, 'screenshots');

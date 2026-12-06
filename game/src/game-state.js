@@ -7,6 +7,7 @@ import { createLog, addLogEntry, updatePopups } from './discovery-log.js';
 import { warpCost, canWarp, beaconKnown } from './star-map.js';
 import { systemFeatures, scanFeatures, updateHazards, claimCache, HAZARD } from './hazards.js';
 import { createParticles, emitExhaust, emitBurst, updateParticles } from './particles.js';
+import { saveGame, recordBest } from './save.js';
 
 export const MODE = { TITLE: 'title', SPACE: 'space', MAP: 'map', SURFACE: 'surface', END: 'end', WARP: 'warp' };
 
@@ -29,12 +30,19 @@ export function createGame(seed) {
     result: null,
     worldsScanned: 0,
     readout: null,
+    upgrades: {},
+    transmission: null,
     fx: createParticles(seed),
     sparks: null,
   };
   enterSystem(game, galaxy.homeId, true);
   addLogEntry(game.log, 1, 'Moth launched. Lantern last heard far east.', 'beacon');
   return game;
+}
+
+/** Fuel capacity: the Extended Tanks outfitter upgrade adds 30. */
+export function fuelMax(game) {
+  return RULES.fuelMax + (game.upgrades && game.upgrades.tank ? 30 : 0);
 }
 
 export function currentSystem(game) {
@@ -84,7 +92,8 @@ export function tryScan(game) {
   if (!canScan(game.scanner, game.fuel)) return false;
   game.fuel -= 0.6;
   const storm = systemFeatures(game, currentSystem(game)).storm;
-  startScan(game.scanner, game.ship, storm && storm.inside ? SCAN.range * HAZARD.stormScanPenalty : SCAN.range);
+  const range = SCAN.range * (game.upgrades && game.upgrades.scanner ? 1.4 : 1);
+  startScan(game.scanner, game.ship, storm && storm.inside ? range * HAZARD.stormScanPenalty : range);
   return true;
 }
 
@@ -150,6 +159,7 @@ function finishWarp(game) {
   game.mapTarget = null;
   enterSystem(game, to);
   checkEnd(game);
+  saveGame(game);
 }
 
 export function checkEnd(game) {
@@ -162,12 +172,15 @@ export function checkEnd(game) {
 export function endGame(game, won, reason) {
   game.result = { won, reason, day: Math.floor(game.day) };
   game.mode = MODE.END;
+  recordBest(game);
+  saveGame(game);
 }
 
 /** One fixed step of the whole game. */
 export function stepGame(game, controls, dt) {
   updatePopups(game.log, dt);
   if (game.readout && (game.readout.life -= dt) <= 0) game.readout = null;
+  if (game.transmission && (game.transmission.life -= dt) <= 0) game.transmission = null;
   game.shake = Math.max(0, game.shake - dt * 2);
   if (game.mode === MODE.WARP) {
     game.warp.t += dt / 1.6;

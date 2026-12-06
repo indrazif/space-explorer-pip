@@ -3,6 +3,7 @@ import { VIEW, RULES, PALETTE, FONT, MONO, SHIP } from './config.js';
 import { LOG_KINDS, recentEntries } from './discovery-log.js';
 import { WORLD_KINDS } from './galaxy-gen.js';
 import { worldPositions, currentSystem } from './game-state.js';
+import { fuelMax } from './game-state.js';
 import { shipSpeed } from './ship-physics.js';
 
 export function panel(ctx, x, y, w, h, title) {
@@ -77,7 +78,7 @@ export function drawStatusPanel(ctx, game) {
   ctx.font = `800 22px ${FONT}`;
   ctx.fillStyle = '#ffffff';
   ctx.fillText(sys.title.toUpperCase(), 30, 64);
-  gauge(ctx, 30, 94, 306, 'FUEL', game.fuel, RULES.fuelMax, PALETTE.fuel, 20);
+  gauge(ctx, 30, 94, 306, 'FUEL', game.fuel, fuelMax(game), PALETTE.fuel, 20);
   gauge(ctx, 30, 136, 306, 'HULL', game.hull, RULES.hullMax, PALETTE.hull, 30);
   stat(ctx, 30, 178, 'CREDITS', `${game.credits}`, PALETTE.gold);
   stat(ctx, 140, 178, 'DATA', `${game.data}`, PALETTE.data);

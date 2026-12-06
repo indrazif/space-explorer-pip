@@ -1,7 +1,15 @@
 // Touchdown: what the crew can do on a world or at its station, and what each choice costs.
 import { RULES } from './config.js';
 import { addLogEntry } from './discovery-log.js';
-import { MODE, currentSystem, decodeRelay, endGame, checkEnd } from './game-state.js';
+import { MODE, currentSystem, decodeRelay, endGame, checkEnd, fuelMax } from './game-state.js';
+import { saveGame } from './save.js';
+
+/** Station outfitter: one-time ship upgrades, bought with credits. */
+export const UPGRADES = [
+  { id: 'shield', label: 'UPGRADE: Storm Shielding', cost: '120 cr \u00B7 ion storms drain half fuel', price: 120 },
+  { id: 'tank', label: 'UPGRADE: Extended Tanks', cost: '150 cr \u00B7 fuel capacity +30', price: 150 },
+  { id: 'scanner', label: 'UPGRADE: Long-Range Scanner', cost: '100 cr \u00B7 scan range +40%', price: 100 },
+];
 
 export function landOn(game, index) {
   const sys = currentSystem(game);
@@ -14,6 +22,7 @@ export function landOn(game, index) {
     world.visited = true;
     addLogEntry(game.log, game.day, `Touched down on ${world.name}.`, 'world');
   }
+  saveGame(game);
 }
 
 export function takeOff(game) {
@@ -21,6 +30,7 @@ export function takeOff(game) {
   game.mode = MODE.SPACE;
   game.ship.vx = Math.cos(game.ship.angle) * 120;
   game.ship.vy = Math.sin(game.ship.angle) * 120;
+  saveGame(game);
   checkEnd(game);
 }
 
@@ -43,10 +53,14 @@ export function surfaceActions(game) {
   }
   if (w.kind === 'ocean' || w.kind === 'jungle') acts.push({ id: 'survey', label: 'Field survey of the biosphere', cost: '+1 day', ok: !w.surveyed });
   if (w.station) {
-    const need = Math.ceil(RULES.fuelMax - game.fuel);
+    const need = Math.ceil(fuelMax(game) - game.fuel);
     acts.push({ id: 'sell', label: `Sell ${game.data} data`, cost: `+${game.data * RULES.dataPrice} cr`, ok: game.data > 0 });
     acts.push({ id: 'refuel', label: `Buy fuel (${RULES.fuelPrice} cr/u)`, cost: `fill ${need}u`, ok: need > 0 && game.credits >= RULES.fuelPrice });
     acts.push({ id: 'repair', label: `Repair hull (${RULES.repairPrice} cr/pt)`, cost: `${Math.ceil(RULES.hullMax - game.hull)} pts`, ok: game.hull < RULES.hullMax && game.credits >= RULES.repairPrice });
+    UPGRADES.forEach((u) => {
+      const owned = game.upgrades && game.upgrades[u.id];
+      acts.push({ id: `up-${u.id}`, label: u.label, cost: owned ? 'fitted' : u.cost, ok: !owned && game.credits >= u.price });
+    });
   }
   acts.push({ id: 'launch', label: 'Lift off', cost: 'back to orbit', ok: true });
   return acts;
@@ -67,13 +81,13 @@ export function performAction(game, id) {
       decodeRelay(game, currentSystem(game), w);
       break;
     case 'mine': {
-      const got = Math.min(w.deposit, Math.ceil(RULES.fuelMax - game.fuel));
+      const got = Math.min(w.deposit, Math.ceil(fuelMax(game) - game.fuel));
       w.deposit -= got; game.fuel += got; day();
       addLogEntry(game.log, game.day, `Mined ${got}u fuel on ${w.name}.`, 'fuel');
       break;
     }
     case 'skim': {
-      const got = Math.min(w.deposit, Math.ceil(RULES.fuelMax - game.fuel));
+      const got = Math.min(w.deposit, Math.ceil(fuelMax(game) - game.fuel));
       w.deposit -= got; game.fuel += got; game.hull -= 12; day();
       addLogEntry(game.log, game.day, `Skimmed ${got}u from ${w.name}; hull buffeted.`, 'fuel');
       break;
@@ -96,8 +110,8 @@ export function performAction(game, id) {
       break;
     }
     case 'refuel': {
-      const units = Math.min(Math.ceil(RULES.fuelMax - game.fuel), Math.floor(game.credits / RULES.fuelPrice));
-      game.fuel = Math.min(RULES.fuelMax, game.fuel + units); game.credits -= units * RULES.fuelPrice;
+      const units = Math.min(Math.ceil(fuelMax(game) - game.fuel), Math.floor(game.credits / RULES.fuelPrice));
+      game.fuel = Math.min(fuelMax(game), game.fuel + units); game.credits -= units * RULES.fuelPrice;
       addLogEntry(game.log, game.day, `Bought ${units}u fuel.`, 'trade');
       break;
     }
@@ -111,9 +125,21 @@ export function performAction(game, id) {
       takeOff(game);
       return true;
     default:
+      if (id.startsWith('up-')) {
+        const u = UPGRADES.find((x) => `up-${x.id}` === id);
+        if (!u || game.credits < u.price || (game.upgrades && game.upgrades[u.id])) return false;
+        game.credits -= u.price;
+        game.upgrades = { ...(game.upgrades || {}), [u.id]: true };
+        addLogEntry(game.log, game.day, `Fitted ${u.label.replace('UPGRADE: ', '')}.`, 'trade');
+        game.fuel = Math.min(fuelMax(game), game.fuel);
+        saveGame(game);
+        checkEnd(game);
+        return true;
+      }
       return false;
   }
-  game.fuel = Math.min(RULES.fuelMax, game.fuel);
+  game.fuel = Math.min(fuelMax(game), game.fuel);
+  saveGame(game);
   checkEnd(game);
   return true;
 }

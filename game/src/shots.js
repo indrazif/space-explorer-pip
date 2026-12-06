@@ -1,4 +1,4 @@
-// Screenshot scenes behind ?shot=cover|scan|chart|surface|salvage|end&seed=N. Each one plays the real rules
+// Screenshot scenes behind ?shot=title|cover|scan|chart|surface|salvage|end&seed=N. Each one plays the real rules
 // forward from a fresh cluster with a scripted pilot (warp, scan, land, decode), so a seed always
 // gives the same frame and every frame is the game's own state.
 import { MODE, createGame, stepGame, startWarp, tryScan, worldPositions, currentSystem, endGame } from './game-state.js';
@@ -137,10 +137,15 @@ function scanApproach(game, index) {
  */
 function salvageApproach(game) {
   const here = currentSystem(game);
+  const stormGap = (f) => {
+    if (!f.storm || !f.derelict) return Infinity;
+    const d = derelictPosition(f.derelict, game.time);
+    return Math.hypot(d.x - f.storm.x, d.y - f.storm.y);
+  };
   const rich = game.galaxy.systems.filter((s) => !s.beaconSystem && s.id !== here.id)
     .map((s) => ({ s, f: systemFeatures(game, s) }))
-    .filter(({ s, f }) => f.derelict && f.belt && s.worlds.some((w) => w.kind === 'gas' && w.rings))
-    .sort((a, b) => Math.hypot(a.s.x - here.x, a.s.y - here.y) - Math.hypot(b.s.x - here.x, b.s.y - here.y));
+    .filter(({ s, f }) => f.derelict && f.belt && f.storm)
+    .sort((a, b) => (stormGap(a.f) - stormGap(b.f)) || Math.hypot(a.s.x - here.x, a.s.y - here.y) - Math.hypot(b.s.x - here.x, b.s.y - here.y));
   if (rich.length) hopToward(game, rich[0].s.id);
   surveySystem(game);
   const f = systemFeatures(game, currentSystem(game));
@@ -155,6 +160,16 @@ function salvageApproach(game) {
   }
   run(game, 0.35, { turn: 0, thrust: true, brake: false });
   game.readout = null;
+  // Frame the ion storm as well: ease the ship from the wreck toward the storm so its
+  // lit cloud and lightning sit in the same frame as the emptied wreck.
+  if (f.storm) {
+    const w = derelictPosition(f.derelict, game.time);
+    const sx = f.storm.x - w.x; const sy = f.storm.y - w.y;
+    const sd = Math.hypot(sx, sy) || 1;
+    const ang = Math.atan2(sy, sx);
+    Object.assign(game.ship, { x: w.x + (sx / sd) * 180, y: w.y + (sy / sd) * 180, vx: Math.cos(ang) * 60, vy: Math.sin(ang) * 60, angle: ang, trail: [] });
+    run(game, 0.4, { turn: 0, thrust: true, brake: false });
+  }
 }
 
 function bestWorld(sys, prefer) {
@@ -165,7 +180,16 @@ function bestWorld(sys, prefer) {
 
 export function buildShot(name, seed) {
   const { game, relays } = voyage(seed);
-  if (name === 'cover') {
+  if (name === 'title') {
+    // The cover: the game's own title screen over the ringed-giant flight.
+    coverApproach(game);
+    game.fuel = 46;
+    game.mode = MODE.TITLE;
+    game.continueSave = null;
+    game.bestScore = null;
+    game.log.popups = [];
+    game.readout = null;
+  } else if (name === 'cover') {
     coverApproach(game);
     game.fuel = 46;
   } else if (name === 'salvage') {

@@ -8,7 +8,7 @@ import { systemFeatures } from './hazards.js';
 import { drawFlightHud } from './hud.js';
 import { drawStarChart } from './render-map.js';
 import { drawSurface } from './render-surface.js';
-import { drawDiscoveryPopups, drawScanReadout, drawLandingPrompt, drawWarpTunnel, drawTitle, drawEndScreen } from './render-ui.js';
+import { drawDiscoveryPopups, drawScanReadout, drawLandingPrompt, drawWarpTunnel, drawTitle, drawEndScreen, drawTransmission } from './render-ui.js';
 
 export function drawFlightScene(ctx, game, time) {
   const sys = currentSystem(game);
@@ -88,6 +88,7 @@ export function drawFrame(ctx, game, time) {
       drawScanReadout(ctx, game);
       drawLandingPrompt(ctx, game, time);
       drawDiscoveryPopups(ctx, game);
+      drawTransmission(ctx, game);
       break;
     case MODE.MAP:
       drawStarChart(ctx, game, time);
